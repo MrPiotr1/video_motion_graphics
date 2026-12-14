@@ -465,3 +465,22 @@ test("the BuildKit builder skips its end-of-job removal, which only GitHub-hoste
   for (const { id, runsOn } of callers)
     assert.match(String(runsOn), /^(ubuntu|windows|macos)-/, `${id} runs on a discarded runner`);
 });
+
+// fails without the fix: each Windows job spent 15-40 s updating Defender's signatures before checking out.
+test("Windows jobs update Defender's signatures during setup and finish before the tests", () => {
+  const jobs = load(join(workflowsDir, "windows-render.yml")).jobs;
+  for (const jobId of ["render-windows", "test-windows-lane"]) {
+    const names = jobs[jobId].steps.map((step) => step.name);
+    const start = jobs[jobId].steps.find((step) => String(step.run).includes("Update-MpSignature"));
+    assert.match(
+      String(start.run),
+      /Win32_Process -MethodName Create/,
+      `${jobId} starts the update outside the step`,
+    );
+    assert.equal(
+      names.indexOf("Wait for Defender's signature update before the tests"),
+      names.indexOf("Install dependencies") + 1,
+      `${jobId} waits for the update right after installing, before any test step`,
+    );
+  }
+});
