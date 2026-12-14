@@ -1,3 +1,4 @@
+import { activeRenderProbeSignal } from "@hyperframes/engine";
 import { Semaphore } from "./semaphore.js";
 
 const MEDIA_PROBE_CONCURRENCY = 4;
@@ -9,9 +10,15 @@ const MEDIA_PROBE_CONCURRENCY = 4;
  */
 export const sharedMediaProbeSemaphore = new Semaphore(MEDIA_PROBE_CONCURRENCY);
 
-export async function withMediaProbeSlot<T>(operation: () => Promise<T>): Promise<T> {
-  const release = await sharedMediaProbeSemaphore.acquire();
+export async function withMediaProbeSlot<T>(
+  operation: () => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  const effective = activeRenderProbeSignal(signal);
+  effective?.throwIfAborted();
+  const release = await sharedMediaProbeSemaphore.acquire(effective);
   try {
+    effective?.throwIfAborted();
     return await operation();
   } finally {
     release();
