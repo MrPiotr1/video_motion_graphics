@@ -17,6 +17,7 @@ import {
   isWithin,
   lintDocRefs,
   lintFrontmatter,
+  lintMarkdownFrontmatter,
   lintProjectCliRoutes,
   lintRegistryItemRefs,
   lintRelativeScriptRuns,
@@ -647,4 +648,22 @@ test("skill paths: every allow= marker exempts its paths and /name references", 
     "",
   ].join("\n");
   assert.deepEqual(lintSkillPaths(skill, doc, index), []);
+});
+
+test("lintMarkdownFrontmatter: accepts valid frontmatter and files without any", () => {
+  assert.deepEqual(
+    lintMarkdownFrontmatter(wrap("typography:\n  headline: { fontFamily: Inter, cqw: 4.2 }")),
+    [],
+  );
+  assert.deepEqual(lintMarkdownFrontmatter("# no frontmatter\n"), []);
+});
+
+test("lintMarkdownFrontmatter: flags a key glued to its flow mapping", () => {
+  const violations = lintMarkdownFrontmatter(
+    wrap(
+      "typography:\n  card-stat:     { cqw: 2.5 }\n  section-headline:{ fontFamily: Inter, cqw: 4.2 }",
+    ),
+  );
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /Malformed YAML frontmatter/);
 });
